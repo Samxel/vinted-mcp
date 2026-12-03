@@ -1,0 +1,28 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "vinted-mcp"
+version = "1.0.0"
+description = "MCP server for Vinted: search second-hand items, item details, photos and sellers"
+readme = "README.md"
+requires-python = ">=3.10"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [{ name = "Samxel" }]
+keywords = ["mcp", "vinted", "second-hand", "claude"]
+dependencies = ["mcp>=2.3.0,<3", "httpx[http2]>=0.28.1"]
+
+[project.scripts]
+vinted-mcp = "vinted.server:main"
+
+[project.urls]
+Repository = "https://github.com/Samxel/vinted-mcp"
+Issues = "https://github.com/Samxel/vinted-mcp/issues"
+
+[tool.hatch.build.targets.wheel]
+packages = ["vinted"]
+
+[tool.hatch.build.targets.sdist]
+exclude = [".github", "tests"]
