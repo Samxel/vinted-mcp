@@ -190,3 +190,15 @@ async def test_brand_that_repeats_the_title_is_dropped(vinted, call):
 async def test_category_search_without_hits_hints_at_german(vinted, call):
     result = await call("list_categories", query="winterjacket")
     assert result["count"] == 0 and "English" in result["hint"]
+
+
+async def test_negative_price_is_rejected(vinted, call):
+    with pytest.raises(ToolFailed, match="price_to must not be negative"):
+        await call("search_vinted", keyword="x", price_to=-5)
+
+
+async def test_filter_values_narrow_by_name(vinted, call):
+    vinted.on("/svc-filters/filters/facets", samples.SIZE_FACETS)
+    result = await call("list_filter_values", filter="size", category=257, query="l")
+    assert [v["id"] for v in result["values"]] == [209]
+    assert (await call("list_filter_values", filter="size", category=257, query="xl"))["count"] == 0

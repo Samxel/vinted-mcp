@@ -39,20 +39,24 @@ user lives, as far as you can tell (their language, a city, a currency they \
 name), so prices and shipping fit, and ask if it is unclear: "at" (default), \
 "de", "fr", "it", "es", "nl", "be", "lu", "pl", "cz", "sk", "lt", "pt", "hu", \
 "ro", "se", "dk", "fi", "gr", "hr", "ie", "uk" or "us". Category, brand, size \
-and condition ids are the same on every site. Names and labels come in \
-English; titles, descriptions and an item's attributes are in the seller's or \
-the site's language. Prices are in the site's currency: EUR unless a result \
-names its currency.
+and condition ids are the same on every site. Category names and search \
+labels come in English; titles and descriptions are as the seller wrote them, \
+and an item's attributes, listed_ago and a seller's location in the site's \
+language. Prices and price filters are in the site's currency: EUR unless a \
+result names its currency.
 
 rows is at most 50; page on with the next_offset a result returns, has_more \
 says whether anything is left. Vinted ends every search at its 960th hit.
 
 price is what the seller asks. total_price adds Vinted's buyer protection fee, \
-which the buyer pays; shipping comes on top.
+which the buyer pays. Shipping comes on top and is not in search hits: \
+get_item_detail gives shipping_from (cheapest option), for up to 10 ids at once.
 
 Hits come from sellers in many countries, and the keyword also matches \
-descriptions: use title_only and exclude ("suche", "recherche") to drop \
-accessories and wanted ads. get_seller tells where a seller is.
+descriptions and brand names: use title_only, and exclude for accessories and \
+wanted ads (["case", "dock", "suche", "recherche"]). get_seller tells where a \
+seller is. Sizes are what the seller picked: check them against the \
+description or the photos before you recommend an item.
 
 Fields without a value are left out of results. Every hit and item has a url: \
 whenever you name an item to the user, give its link.
@@ -197,6 +201,9 @@ async def _filter_params(site: Country, *, keyword=None, category=None, brand=No
                          material=None, condition=None, color=None, pattern=None,
                          price_from=None, price_to=None) -> dict:
     """The query Vinted's search, filter and facet endpoints share."""
+    for name, value in (("price_from", price_from), ("price_to", price_to)):
+        if value is not None and value < 0:
+            raise ToolError(f"{name} must not be negative (got {value}).")
     if price_from is not None and price_to is not None and price_from > price_to:
         raise ToolError(f"price_from ({price_from}) is above price_to ({price_to}); swap them.")
     categories = None
@@ -260,7 +267,7 @@ async def search_vinted(
         brand / size / material: Ids from search_brands / list_filter_values.
         condition: "new_with_tags", "new" (without tags), "very_good",
             "good" or "satisfactory".
-        price_from / price_to: Price bounds in EUR.
+        price_from / price_to: Price bounds in the site's currency.
     """
     if not keyword and not category:
         raise ToolError("Provide 'keyword' and/or 'category'.")
@@ -510,7 +517,7 @@ async def search_brands(term: str, category: Optional[Union[int, str]] = None, l
 
     Args:
         term: Part of the brand name, e.g. "levi".
-        category: Category id or name, to count only listings there.
+        category: Category id or name, to list the brands offered there.
         limit: At most 100. Default 20.
     """
     limit = _limit(limit)
@@ -530,8 +537,8 @@ FilterCode = Literal["size", "material", "brand"]
 
 @_tool
 async def list_filter_values(filter: FilterCode, category: Optional[Union[int, str]] = None,
-                             keyword: Optional[str] = None, limit: int = 60,
-                             site: Country = "at") -> dict:
+                             keyword: Optional[str] = None, query: Optional[str] = None,
+                             limit: int = 60, site: Country = "at") -> dict:
     """Ids for the ``size``, ``material`` or ``brand`` filter of
     ``search_vinted``, as offered for a category and/or keyword, with how
     many listings carry each (``items``). Sizes need a category: a women's
@@ -541,6 +548,7 @@ async def list_filter_values(filter: FilterCode, category: Optional[Union[int, s
         filter: Which filter's values to list.
         category: Category id or name.
         keyword: Search words, to count only matching listings.
+        query: Part of a value's name, e.g. "W32" or "44", to list only those.
         limit: At most 100. Default 60.
     """
     limit = _limit(limit)
@@ -553,6 +561,9 @@ async def list_filter_values(filter: FilterCode, category: Optional[Union[int, s
     values = [{"id": int(o["id"]) if str(o.get("id", "")).isdigit() else o.get("id"),
                "name": o.get("title"), "group": group, "items": o.get("items_count")}
               for o, group in _flat_options(options)]
+    if query:
+        q = matching.fold(query).replace(" ", "")
+        values = [v for v in values if q in matching.fold(str(v["name"] or "")).replace(" ", "")]
     return {"count": len(values), "values": values[:limit]}
 
 
