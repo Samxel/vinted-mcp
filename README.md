@@ -2,16 +2,17 @@
 
 <p align="center"><sub>From the same series: <a href="https://github.com/Samxel/willhaben-mcp">willhaben-mcp</a> · <a href="https://github.com/Samxel/geizhals-mcp">geizhals-mcp</a> · <a href="https://github.com/Samxel/kleinanzeigen-mcp">kleinanzeigen-mcp</a></sub></p>
 
-An MCP server that lets an AI search [Vinted](https://www.vinted.at) (vinted.at
-and vinted.de) and pull the full details of items and sellers. It uses the
-same anonymous interface the Vinted website uses, needs no account, and returns
-only the fields that matter to the AI.
+An MCP server that lets an AI search [Vinted](https://www.vinted.com) in all
+23 of its country sites and pull the full details of items and sellers. It uses
+the same anonymous interface the Vinted website uses, needs no account, and
+returns only the fields that matter to the AI. No account, cookies or proxy
+needed.
 
 <p align="center">
   <a href="#highlights">Highlights</a> ·
+  <a href="#what-you-can-ask">Examples</a> ·
   <a href="#setup">Setup</a> ·
   <a href="#add-it-to-claude-and-other-mcp-clients">Add to Claude</a> ·
-  <a href="#run-it-yourself">Run</a> ·
   <a href="#tools">Tools</a> ·
   <a href="#disclaimer">Disclaimer</a> ·
   <a href="#license">License</a>
@@ -32,8 +33,19 @@ only the fields that matter to the AI.
   excluding words.
 
 - **What it really costs**  
-  Every item comes with the buyer protection fee, the cheapest shipping option
-  and the total, so prices are comparable with other marketplaces.
+  An item's details show the buyer protection fee and the cheapest shipping
+  next to the price, so it compares fairly with other marketplaces.
+
+- **Every Vinted country**  
+  The AI picks the Vinted site of your country (vinted.at, .de, .fr, .co.uk,
+  ...), so prices, currency and shipping fit where you live.
+
+## What you can ask
+
+- "Find me Levi's 501 in W32, very good condition, under 30 €, and show me the
+  photos of the best one."
+- "Is this jacket worth 60 €? Compare it with similar ones and check the seller."
+- "Which of these five items is cheapest including shipping?"
 
 ## Setup
 
@@ -101,84 +113,93 @@ before each call.
 
 The same entry as for Claude Desktop, in the client's MCP config. Clients that
 connect to a URL instead take `"type": "http"` and `"url":
-"http://127.0.0.1:8020/mcp"`, with the server started as below.
-
-## Run it yourself
-
-Without `--stdio`, the server starts over streamable HTTP:
-
-```bash
-python main.py
-```
-
-```
-Starting vinted-mcp server on http://127.0.0.1:8020/mcp
-```
-
-Host, port and path live at the top of `vinted/server.py`. Installed with pip
-or uv, the `vinted-mcp` command and `python -m vinted` do the same.
+"http://127.0.0.1:8020/mcp"`, with the server started without `--stdio`
+(`python main.py`).
 
 ## Tools
 
-Every tool takes `site`: `"at"` (vinted.at, default) or `"de"` (vinted.de).
-Results come as compact JSON, fields without a value are left out, and every
-item carries its `url`.
+You don't call these yourself: ask in plain words and the AI picks the tools,
+the filters and your country's Vinted site. Supported are all Vinted
+countries, from vinted.at and vinted.de to vinted.co.uk, vinted.pl and
+vinted.com; prices come in that site's currency.
 
-**`search_vinted(keyword, ...)`**
+<details>
+<summary><h3>Search</h3></summary>
 
-Search items. Needs a `keyword`, a `category` or both.
-- `category`: id or name. A name may give its ancestors, `"Herren > Jeans"`
-  or `"Herren Jeans"`; an ambiguous one lists its candidates
-- `brand` (ids from `search_brands`), `size` and `material` (ids from
-  `list_filter_values`)
-- `condition` (`new_with_tags`, `new`, `very_good`, `good`, `satisfactory`),
-  `color`, `pattern`, `price_from` / `price_to`
-- `sort_by`: `relevance`, `newest`, `price_asc`, `price_desc`
-- `title_only`, `exclude` and `hide_promoted` are applied here, paging on until
-  `rows` matches turn up or 288 items were scanned
-- `rows` (up to 50), `offset`, `next_offset` / `has_more`. Vinted ends every
-  search at its 960th hit; `capped` says when that happened
+**`search_vinted`**
 
-Hits carry price, total price with buyer protection, brand, size, condition,
-favourites and the seller.
+Search items by keyword, category (id or name like `"Men > Jeans"`), brand,
+size, condition, colour, pattern, material and price (in the site's
+currency), sorted by relevance, newest or price. Hits carry the price with
+the buyer protection fee; shipping comes from `get_item_detail`.
 
-**`get_item_detail(item_id | ids)`**
+On top of Vinted's filters:
+- `title_only`: every keyword word must be in the title, so a "PS5" search
+  doesn't drag in games and controllers that only mention it
+- `exclude`: drop titles with any of these words, e.g. `["pro", "max"]`
+- `hide_promoted`: drop paid placements
 
-One item in full: description, attributes, category path, `buyer_fee`,
-`shipping_from`, `total_price`, sold/reserved status, seller rating and how
-many photos it has. Pass up to 10 `ids` to compare several; they come back as
-`{count, items, failed}`.
+Up to 50 hits per call, paged on with `offset`. Vinted itself stops every
+search at the 960th hit.
 
-**`get_item_images(item_id, max_images=4, detail="low")`**
+**`list_categories`**, **`search_brands`**, **`list_filter_values`**
 
-The photos as image content (at most 10). `detail="low"` (310×430) is enough
-for condition and completeness; `detail="high"` (600×800) reads labels and
-small print.
+Look up category, brand, size and material ids for the search.
 
-**`get_seller(seller_id | item_id)`**
+</details>
 
-Public profile: rating, review count, items for sale, location, last seen,
-holiday mode, verification and followers.
+<details>
+<summary><h3>Items and sellers</h3></summary>
 
-**`list_categories(query, parent_id, limit=50)`**, **`search_brands(term,
-category)`**, **`list_filter_values(filter, category)`**
+**`get_item_detail`**
 
-Look up the ids the search takes. The category tree is in German; sizes and
-materials depend on the category.
+One item in full: description, attributes, category, condition, sold or
+reserved, the seller's rating, and the cost: price, buyer protection fee, the
+total, and the cheapest shipping on top. Up to 10 items at once for comparing.
+
+**`get_item_images`**
+
+The photos as real images. `low` (310×430) is enough to judge condition,
+`high` (600×800) reads labels and small print.
+
+**`get_seller`**
+
+The seller's public profile: rating, reviews, items for sale, location, last
+seen, holiday mode and verification.
+
+</details>
 
 ## Disclaimer
 
-This is an independent, unofficial project and is not affiliated with, endorsed
-by, or connected to Vinted. "Vinted" and all related trademarks belong to their
-respective owners.
+This is an independent, unofficial project. It is not affiliated with,
+endorsed, sponsored or approved by Vinted UAB or any of its affiliates.
+"Vinted" and related names and logos are trademarks of their respective
+owners and are used here only to describe what the software works with.
 
-It uses an unofficial interface of the Vinted website, which can change or go
-away at any time. You are responsible for how you use it: respect Vinted's
-Terms of Service and applicable law, don't hammer their servers, and don't
-collect personal data from listings.
+The software reads publicly accessible pages and interfaces of the Vinted
+websites, the same ones a browser loads without an account. These interfaces
+are undocumented and can change or stop working at any time. It does not log
+in, does not get around access controls, and does not buy, sell, message or
+otherwise act on Vinted.
+
+It is intended for personal, non-commercial use, such as looking for an item
+for yourself. You alone are responsible for how you use it, in particular for
+complying with Vinted's Terms of Service, applicable data protection law (such
+as the GDPR) and any other law that applies to you. Do not use it to collect,
+store or republish listings or personal data of users at scale, and keep the
+request rate to what a person browsing the site would cause.
+
+Prices, availability and other data are passed on as Vinted provides them and
+may be outdated or wrong. Nothing returned by this software is advice to buy
+or sell anything.
+
+If you represent Vinted or another rights holder and have a concern about this
+repository, please open an issue and it will be addressed promptly.
 
 ## License
 
-[`MIT LICENSE`](LICENSE). Provided "as is", without warranty.
+[`MIT LICENSE`](LICENSE). The software is provided "as is", without warranty
+of any kind, and the authors are not liable for any damages arising from its
+use, to the extent permitted by law.
 
 <p align="center"><sub><a href="README.de.md">Diese Anleitung auf Deutsch</a></sub></p>
