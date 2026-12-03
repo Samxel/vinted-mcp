@@ -2,11 +2,9 @@
 
 <p align="center"><sub>Aus derselben Reihe: <a href="https://github.com/Samxel/willhaben-mcp">willhaben-mcp</a> · <a href="https://github.com/Samxel/geizhals-mcp">geizhals-mcp</a> · <a href="https://github.com/Samxel/kleinanzeigen-mcp">kleinanzeigen-mcp</a></sub></p>
 
-Ein MCP-Server, mit dem eine KI in allen 23 Länderversionen von
-[Vinted](https://www.vinted.com) suchen und Artikel samt Verkäufer im Detail
-abrufen kann. Er nutzt dieselbe anonyme Schnittstelle wie die Vinted-Website
-und gibt der KI nur die Felder zurück, auf die es ankommt. Konto, Cookies oder
-Proxy braucht es nicht.
+Ein MCP-Server, mit dem eine KI auf [Vinted](https://www.vinted.com/) suchen
+und Artikel samt Verkäufer im Detail abrufen kann. Konto, Cookies oder Proxy
+braucht es nicht.
 
 <p align="center">
   <a href="#highlights">Highlights</a> ·
@@ -133,8 +131,8 @@ vinted.com; Preise kommen in der Währung der jeweiligen Seite.
 **`search_vinted`**
 
 Sucht nach Stichwort, Kategorie (ID oder Name wie `"Men > Jeans"`), Marke,
-Größe, Zustand, Farbe, Muster, Material und Preis (in der Währung der Seite),
-sortiert nach Relevanz, Neuheit oder Preis. Treffer zeigen den Preis samt
+Größe, Zustand, Farbe, Muster, Material, Preis (in der Währung der Seite) und
+den eigenen Filtern der Kategorie wie Plattform, Modell oder Speicher, sortiert nach Relevanz, Neuheit oder Preis. Treffer zeigen den Preis samt
 Käuferschutz; den Versand liefert `get_item_detail`.
 
 Zusätzlich zu Vinteds Filtern:
@@ -148,7 +146,8 @@ beendet jede Suche beim 960. Treffer.
 
 **`list_categories`**, **`search_brands`**, **`list_filter_values`**
 
-Liefern die Kategorie-, Marken-, Größen- und Material-IDs für die Suche.
+Liefern die IDs für die Suche: Kategorien, Marken, Größen und die Werte der
+eigenen Filter einer Kategorie.
 Kategorienamen sind auf allen Seiten englisch.
 
 </details>
@@ -177,33 +176,19 @@ zuletzt online, Urlaubsmodus und Verifizierung.
 
 ## Haftungsausschluss
 
-Dies ist ein unabhängiges, inoffizielles Projekt. Es steht in keiner
-Verbindung zu Vinted UAB oder verbundenen Unternehmen und wird von diesen
-weder unterstützt, gesponsert noch genehmigt. „Vinted“ sowie zugehörige Namen
-und Logos sind Marken ihrer jeweiligen Inhaber und werden hier nur verwendet,
-um zu beschreiben, womit die Software arbeitet.
+Dies ist ein unabhängiges, inoffizielles Projekt ohne Verbindung zu Vinted
+und nicht von Vinted unterstützt. „Vinted“ ist eine Marke ihres Inhabers und
+wird hier nur genannt, um zu beschreiben, womit die Software arbeitet.
 
-Die Software liest öffentlich zugängliche Seiten und Schnittstellen der
-Vinted-Websites, also dieselben, die ein Browser ohne Konto lädt. Diese
-Schnittstellen sind nicht dokumentiert und können sich jederzeit ändern oder
-wegfallen. Die Software meldet sich nicht an, umgeht keine
-Zugangsbeschränkungen und kauft, verkauft oder schreibt nichts auf Vinted.
-
-Sie ist für die private, nicht kommerzielle Nutzung gedacht, etwa um selbst
-einen Artikel zu finden. Für die Nutzung bist allein du verantwortlich,
-insbesondere für die Einhaltung der Nutzungsbedingungen von Vinted, des
-geltenden Datenschutzrechts (etwa der DSGVO) und aller sonstigen für dich
-geltenden Gesetze. Nutze sie nicht, um Angebote oder personenbezogene Daten
-anderer Nutzer in großem Umfang zu sammeln, zu speichern oder zu
-veröffentlichen, und halte die Zahl der Anfragen auf dem Niveau eines
-Menschen, der die Seite durchstöbert.
-
-Preise, Verfügbarkeit und andere Daten werden so weitergegeben, wie Vinted
-sie liefert, und können veraltet oder falsch sein. Nichts, was die Software
-zurückgibt, ist eine Empfehlung, etwas zu kaufen oder zu verkaufen.
-
-Wenn du Vinted oder einen anderen Rechteinhaber vertrittst und Bedenken zu
-diesem Repository hast, eröffne bitte ein Issue. Es wird zeitnah bearbeitet.
+Sie liest nur öffentlich zugängliche Vinted-Seiten, ohne Anmeldung und ohne
+Zugangsbeschränkungen zu umgehen; diese Schnittstellen können sich jederzeit
+ändern. Gedacht ist sie für die private, nicht kommerzielle Nutzung. Für eine
+Nutzung im Einklang mit Vinteds Nutzungsbedingungen und geltendem Recht,
+einschließlich Datenschutzrecht, bist du selbst verantwortlich: Sammle oder
+veröffentliche keine Angebote oder personenbezogenen Daten in großem Umfang
+und halte die Anfragen auf dem Niveau eines Menschen, der die Seite
+durchstöbert. Die Daten werden so weitergegeben, wie Vinted sie liefert, und
+können veraltet oder falsch sein.
 
 ## Lizenz
 

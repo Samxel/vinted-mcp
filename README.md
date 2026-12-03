@@ -2,10 +2,8 @@
 
 <p align="center"><sub>From the same series: <a href="https://github.com/Samxel/willhaben-mcp">willhaben-mcp</a> · <a href="https://github.com/Samxel/geizhals-mcp">geizhals-mcp</a> · <a href="https://github.com/Samxel/kleinanzeigen-mcp">kleinanzeigen-mcp</a></sub></p>
 
-An MCP server that lets an AI search [Vinted](https://www.vinted.com) in all
-23 of its country sites and pull the full details of items and sellers. It uses
-the same anonymous interface the Vinted website uses, needs no account, and
-returns only the fields that matter to the AI. No account, cookies or proxy
+An MCP server that lets an AI search [Vinted](https://www.vinted.com/) and
+pull the full details of items and sellers. No account, cookies or proxy
 needed.
 
 <p align="center">
@@ -129,8 +127,8 @@ vinted.com; prices come in that site's currency.
 **`search_vinted`**
 
 Search items by keyword, category (id or name like `"Men > Jeans"`), brand,
-size, condition, colour, pattern, material and price (in the site's
-currency), sorted by relevance, newest or price. Hits carry the price with
+size, condition, colour, pattern, material, price (in the site's currency)
+and the category's own filters such as platform, model or storage, sorted by relevance, newest or price. Hits carry the price with
 the buyer protection fee; shipping comes from `get_item_detail`.
 
 On top of Vinted's filters:
@@ -144,7 +142,7 @@ search at the 960th hit.
 
 **`list_categories`**, **`search_brands`**, **`list_filter_values`**
 
-Look up category, brand, size and material ids for the search.
+Look up the ids for the search: categories, brands, sizes, and the values of a category's own filters.
 
 </details>
 
@@ -171,30 +169,17 @@ seen, holiday mode and verification.
 
 ## Disclaimer
 
-This is an independent, unofficial project. It is not affiliated with,
-endorsed, sponsored or approved by Vinted UAB or any of its affiliates.
-"Vinted" and related names and logos are trademarks of their respective
-owners and are used here only to describe what the software works with.
+This is an independent, unofficial project, not affiliated with or endorsed
+by Vinted. "Vinted" is a trademark of its owner and is used here only to
+describe what the software works with.
 
-The software reads publicly accessible pages and interfaces of the Vinted
-websites, the same ones a browser loads without an account. These interfaces
-are undocumented and can change or stop working at any time. It does not log
-in, does not get around access controls, and does not buy, sell, message or
-otherwise act on Vinted.
-
-It is intended for personal, non-commercial use, such as looking for an item
-for yourself. You alone are responsible for how you use it, in particular for
-complying with Vinted's Terms of Service, applicable data protection law (such
-as the GDPR) and any other law that applies to you. Do not use it to collect,
-store or republish listings or personal data of users at scale, and keep the
-request rate to what a person browsing the site would cause.
-
-Prices, availability and other data are passed on as Vinted provides them and
-may be outdated or wrong. Nothing returned by this software is advice to buy
-or sell anything.
-
-If you represent Vinted or another rights holder and have a concern about this
-repository, please open an issue and it will be addressed promptly.
+It reads only publicly accessible Vinted pages, without logging in or getting
+around any access control, and those interfaces can change at any time. It is
+meant for personal, non-commercial use. You are responsible for using it in
+line with Vinted's Terms of Service and applicable law, including data
+protection law: don't collect or republish listings or personal data at
+scale, and keep the request rate to that of a person browsing. Data is passed
+on as Vinted provides it and may be outdated or wrong.
 
 ## License
 
