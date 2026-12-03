@@ -157,8 +157,9 @@ total, and the cheapest shipping on top. Up to 10 items at once for comparing.
 
 **`get_item_images`**
 
-The photos as real images. `low` (310×430) is enough to judge condition,
-`high` (600×800) reads labels and small print.
+The photos as real images. `low` (310×430) gives a first look; `high`
+(600×800, the largest Vinted keeps) shows cracks, scratches and stains and
+reads labels and small print.
 
 **`get_seller`**
 

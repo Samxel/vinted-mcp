@@ -32,8 +32,8 @@ Which tool to use:
 list_categories; brand ids come from search_brands, size and material ids from \
 list_filter_values.
 - one item in full: get_item_detail (description, attributes, shipping cost, \
-sold or reserved), get_item_images (the photos themselves) or get_seller (who \
-sells it).
+sold or reserved), get_item_images (the photos themselves; detail="high" to \
+judge damage) or get_seller (who sells it).
 
 Shared parameters: site is the Vinted country site. Pick the one where the \
 user lives, as far as you can tell (their language, a city, a currency they \
@@ -435,9 +435,11 @@ async def get_item_images(item_id: int, max_images: int = 4,
     Args:
         item_id: The item id from a search.
         max_images: How many photos to fetch. Default 4.
-        detail: "low" (310x430, enough for condition and completeness) or
-            "high" (600x800, about four times the tokens) to read small print
-            such as a label, size tag or screen.
+        detail: "low" (310x430) for a first look: what the item is, colour,
+            completeness. "high" (600x800, the largest Vinted keeps, about
+            four times the tokens) whenever damage matters, such as cracks,
+            scratches, stains, wear or dead pixels, and to read a label,
+            size tag or screen. Don't rule out damage from "low" photos.
     """
     max_images = max(1, min(int(max_images), 10))
     html = await api.get_page(f"/items/{item_id}", country=site)

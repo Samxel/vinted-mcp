@@ -164,8 +164,9 @@ zu 10 Artikel auf einmal, zum Vergleichen.
 
 **`get_item_images`**
 
-Die Fotos als echte Bilder. `low` (310×430) reicht, um den Zustand zu
-beurteilen, `high` (600×800) liest Etiketten und Kleingedrucktes.
+Die Fotos als echte Bilder. `low` (310×430) für einen ersten Blick; `high`
+(600×800, die größte Stufe, die Vinted speichert) zeigt Risse, Kratzer und
+Flecken und liest Etiketten und Kleingedrucktes.
 
 **`get_seller`**
 
