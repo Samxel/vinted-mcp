@@ -225,6 +225,7 @@ async def category_tree(country: str) -> list[dict]:
 # Conditions read as words: English in the API, the site's language on its pages.
 # The status facet names them per id in either.
 _conditions: dict[tuple, tuple[float, dict]] = {}
+ELECTRONICS = "2994"
 
 
 async def condition_titles(country: str, *, page: bool = False) -> dict:
@@ -235,7 +236,9 @@ async def condition_titles(country: str, *, page: bool = False) -> dict:
     keys = {str(v): k for k, v in catalog.condition_id.items()}
     locale = SITES[country]["page_locale"] if page else None
     try:
-        data = await get_json("/svc-filters/filters/facets", {"filter_code": "status"},
+        # Electronics lists every condition, "not fully functional" included
+        data = await get_json("/svc-filters/filters/facets",
+                              {"filter_code": "status", "attribute_ids[catalog]": ELECTRONICS},
                               country=country, locale=locale)
     except ToolError:
         return catalog.CONDITION_TITLES

@@ -202,3 +202,32 @@ async def test_filter_values_narrow_by_name(vinted, call):
     result = await call("list_filter_values", filter="size", category=257, query="l")
     assert [v["id"] for v in result["values"]] == [209]
     assert (await call("list_filter_values", filter="size", category=257, query="xl"))["count"] == 0
+
+
+async def test_category_filters_pass_through(vinted, call):
+    vinted.on(SEARCH, samples.page([samples.item(1)]))
+    await call("search_vinted", keyword="ps5", condition="not_fully_functional",
+               filters={"video_game_platform": [1281, 8582]}, rows=1)
+    sent = vinted.sent(SEARCH)[0]
+    assert sent["attribute_ids[video_game_platform]"] == "1281,8582"
+    assert sent["attribute_ids[status]"] == "7"
+
+
+async def test_bad_filter_code_is_rejected(vinted, call):
+    with pytest.raises(ToolFailed, match="no filter code"):
+        await call("search_vinted", keyword="x", filters={"a b": [1]})
+
+
+async def test_filter_values_without_filter_lists_the_codes(vinted, call):
+    vinted.on("/svc-filters/filters", {"filters": [
+        {"code": "brand", "title": "Brand"}, {"code": "price", "title": "Price"},
+        {"code": "video_game_platform", "title": "Platform"}]})
+    result = await call("list_filter_values", category=257)
+    assert result["filters"] == [{"code": "brand", "name": "Brand", "use": "brand"},
+                                 {"code": "video_game_platform", "name": "Platform", "use": "filters"}]
+
+
+async def test_scan_limit_explains_itself(vinted, call):
+    vinted.on(SEARCH, lambda p: samples.page([samples.item(i, "Hülle") for i in range(96)]))
+    result = await call("search_vinted", keyword="iphone", title_only=True, rows=5)
+    assert result["results"] == [] and result["scanned"] == 480 and "price_from" in result["hint"]

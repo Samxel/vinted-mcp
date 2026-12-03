@@ -7,8 +7,9 @@ from mcp.server.mcpserver.exceptions import ToolError
 
 from . import matching
 
-Condition = Literal["new_with_tags", "new", "very_good", "good", "satisfactory"]
-condition_id = {"new_with_tags": 6, "new": 1, "very_good": 2, "good": 3, "satisfactory": 4}
+Condition = Literal["new_with_tags", "new", "very_good", "good", "satisfactory", "not_fully_functional"]
+condition_id = {"new_with_tags": 6, "new": 1, "very_good": 2, "good": 3, "satisfactory": 4,
+                "not_fully_functional": 7}
 
 Color = Literal["black", "grey", "white", "cream", "beige", "apricot", "orange", "coral", "red",
                 "burgundy", "pink", "rose", "purple", "lilac", "light_blue", "blue", "navy",
@@ -30,6 +31,7 @@ pattern_id = {"animal_print": 28, "tie_dye": 119, "camouflage": 29, "plain": 21,
 # answers in English, the German sites' pages in German
 CONDITION_TITLES = {"New with tags": "new_with_tags", "New without tags": "new", "Very good": "very_good",
                     "Good": "good", "Satisfactory": "satisfactory",
+                    "Not fully functional": "not_fully_functional",
                     "Neu, mit Etikett": "new_with_tags", "Neu, ohne Etikett": "new",
                     "Sehr gut": "very_good", "Gut": "good", "Zufriedenstellend": "satisfactory"}
 

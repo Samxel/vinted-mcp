@@ -4,6 +4,7 @@ import functools
 import inspect
 import json
 import logging
+import re
 from typing import Annotated, Literal, Optional, TypeVar, Union
 
 from pydantic import BeforeValidator
@@ -189,7 +190,10 @@ def _site(site: str) -> str:
 # ---------------------------------------------------------------------------
 # A title or exclude filter runs here, not at Vinted, so pages are pulled until
 # enough hits pass -- bounded, to stay polite.
-FILTER_MAX_SCAN = 288
+FILTER_MAX_SCAN = 480
+
+
+_FILTER_CODE = re.compile("[a-z_]+")
 
 
 def _attribute_ids(**ids) -> dict:
@@ -199,7 +203,7 @@ def _attribute_ids(**ids) -> dict:
 
 async def _filter_params(site: Country, *, keyword=None, category=None, brand=None, size=None,
                          material=None, condition=None, color=None, pattern=None,
-                         price_from=None, price_to=None) -> dict:
+                         price_from=None, price_to=None, filters=None) -> dict:
     """The query Vinted's search, filter and facet endpoints share."""
     for name, value in (("price_from", price_from), ("price_to", price_to)):
         if value is not None and value < 0:
@@ -219,6 +223,10 @@ async def _filter_params(site: Country, *, keyword=None, category=None, brand=No
         color=[catalog.color_id[c] for c in color or []],
         patterns=[catalog.pattern_id[p] for p in pattern or []],
     ))
+    for code, ids in (filters or {}).items():
+        if not _FILTER_CODE.fullmatch(str(code)):
+            raise ToolError(f"{code!r} is no filter code; list_filter_values names them.")
+        params.update(_attribute_ids(**{code: ids if isinstance(ids, list) else [ids]}))
     if price_from is not None:
         params["price_from"] = price_from
     if price_to is not None:
@@ -237,6 +245,7 @@ async def search_vinted(
     color: Optional[Many[catalog.Color]] = None,
     pattern: Optional[Many[catalog.Pattern]] = None,
     material: Optional[Many[int]] = None,
+    filters: Optional[dict[str, Many[int]]] = None,
     price_from: Optional[float] = None,
     price_to: Optional[float] = None,
     sort_by: catalog.SortBy = "relevance",
@@ -253,9 +262,11 @@ async def search_vinted(
     scope to a category when you can. Sizes are category-specific: look the
     ids up with list_filter_values for that category.
 
-    These filters run here, paging on until ``rows`` matches turn up or 288
+    These filters run here, paging on until ``rows`` matches turn up or 480
     items were scanned (``scanned``):
-    - ``title_only``: every keyword word must be in the title.
+    - ``title_only``: every keyword word must be in the title, so use the
+      spelling sellers use ("ps5", not "playstation 5"), or search once per
+      spelling.
     - ``exclude``: drop titles carrying any of these words, e.g. ``["pro",
       "max"]`` to keep a base model clean of its trim levels. A word also hits
       the tail of a compound ("jacke" in "Lederjacke").
@@ -265,8 +276,12 @@ async def search_vinted(
         keyword: Search words.
         category: Category id(s) or name; includes subcategories.
         brand / size / material: Ids from search_brands / list_filter_values.
+        filters: The category's other filters, code to ids, e.g.
+            ``{"video_game_platform": [1281]}`` or
+            ``{"internal_memory_capacity": [...]}``; list_filter_values
+            without ``filter`` names them for a category.
         condition: "new_with_tags", "new" (without tags), "very_good",
-            "good" or "satisfactory".
+            "good", "satisfactory" or, in electronics, "not_fully_functional".
         price_from / price_to: Price bounds in the site's currency.
     """
     if not keyword and not category:
@@ -274,7 +289,8 @@ async def search_vinted(
     rows = _rows(rows, offset)
     params = await _filter_params(site, keyword=keyword, category=category, brand=brand, size=size,
                                   material=material, condition=condition, color=color,
-                                  pattern=pattern, price_from=price_from, price_to=price_to)
+                                  pattern=pattern, price_from=price_from, price_to=price_to,
+                                  filters=filters)
     params["order"] = catalog.sort[sort_by]
 
     wanted = matching.tokens(keyword) if (title_only and keyword) else set()
@@ -328,6 +344,11 @@ async def search_vinted(
     }
     if post_filtered:
         result["scanned"] = cursor - offset
+        if more and len(results) < rows:
+            # cheap accessories can fill hundreds of hits before the real thing
+            result["hint"] = (f"Only {len(results)} of {cursor - offset} scanned items passed the "
+                              f"title filters. Page on with next_offset, or set price_from to skip "
+                              f"accessories, or try another spelling.")
     return result
 
 
@@ -501,6 +522,11 @@ async def list_categories(query: Optional[str] = None, parent_id: Optional[int] 
     return out
 
 
+# Filters search_vinted takes as their own parameter; the rest go in `filters`
+_FILTER_USE = {"size": "size", "brand": "brand", "material": "material", "status": "condition",
+               "color": "color", "patterns": "pattern", "catalog": "category"}
+
+
 def _flat_options(options: list, group: Optional[str] = None):
     for opt in options or []:
         if opt.get("type") == "group":
@@ -532,20 +558,23 @@ async def search_brands(term: str, category: Optional[Union[int, str]] = None, l
     return {"count": len(brands), "brands": brands[:limit]}
 
 
-FilterCode = Literal["size", "material", "brand"]
+
 
 
 @_tool
-async def list_filter_values(filter: FilterCode, category: Optional[Union[int, str]] = None,
+async def list_filter_values(filter: Optional[str] = None, category: Optional[Union[int, str]] = None,
                              keyword: Optional[str] = None, query: Optional[str] = None,
                              limit: int = 60, site: Country = "at") -> dict:
-    """Ids for the ``size``, ``material`` or ``brand`` filter of
-    ``search_vinted``, as offered for a category and/or keyword, with how
-    many listings carry each (``items``). Sizes need a category: a women's
-    "M" and a kids' "M" are different ids.
+    """Ids for a filter of ``search_vinted``, as offered for a category
+    and/or keyword, with how many listings carry each (``items``): ``size``,
+    ``material``, ``brand`` or one of the category's own filters, such as
+    ``video_game_platform``, ``brand_collection`` (model) or
+    ``internal_memory_capacity``. Without ``filter`` it lists which filters
+    the category has. Sizes need a category: a women's "M" and a kids' "M"
+    are different ids.
 
     Args:
-        filter: Which filter's values to list.
+        filter: Which filter's values to list; omit to list the filters.
         category: Category id or name.
         keyword: Search words, to count only matching listings.
         query: Part of a value's name, e.g. "W32" or "44", to list only those.
@@ -557,6 +586,14 @@ async def list_filter_values(filter: FilterCode, category: Optional[Union[int, s
     if category is None and not keyword:
         raise ToolError("Provide 'category' and/or 'keyword'.")
     params = await _filter_params(site, keyword=keyword, category=[category] if category else None)
+    if not filter:
+        listed = (await api.get_json("/svc-filters/filters", params, country=site)).get("filters") or []
+        found = [{"code": f.get("code"), "name": f.get("title"),
+                  "use": _FILTER_USE.get(f.get("code"), "filters")}
+                 for f in listed if f.get("code") not in ("price", "sort")]
+        return {"count": len(found), "filters": found}
+    if not _FILTER_CODE.fullmatch(filter):
+        raise ToolError(f"{filter!r} is no filter code; omit 'filter' to list them.")
     options = (await api.facets(params, filter, country=site)).get("options") or []
     values = [{"id": int(o["id"]) if str(o.get("id", "")).isdigit() else o.get("id"),
                "name": o.get("title"), "group": group, "items": o.get("items_count")}
