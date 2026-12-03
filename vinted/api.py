@@ -11,14 +11,27 @@ from typing import Literal, Optional
 import httpx
 from mcp.server.mcpserver.exceptions import ToolError
 
-Country = Literal["at", "de"]
+from . import catalog
+
+Country = Literal["at", "de", "fr", "it", "es", "nl", "be", "lu", "pl", "cz", "sk", "lt", "pt",
+                  "hu", "ro", "se", "dk", "fi", "gr", "hr", "ie", "uk", "us"]
 
 # Vinted serves each country from its own domain. The locale header picks the
 # language of filter names and conditions; without it they come in French.
-SITES = {
-    "at": {"web": "https://www.vinted.at", "api": "https://api.edge.vinted.at", "locale": "de-AT"},
-    "de": {"web": "https://www.vinted.de", "api": "https://api.edge.vinted.de", "locale": "de-DE"},
+# site code -> domain and the site's own language. The API's locale header picks
+# the market by its country and the label language by its language, so the API
+# is asked in English for every market; the web pages only come in the site's language.
+_DOMAINS = {
+    "at": ("at", "de-AT"), "de": ("de", "de-DE"), "fr": ("fr", "fr-FR"), "it": ("it", "it-IT"),
+    "es": ("es", "es-ES"), "nl": ("nl", "nl-NL"), "be": ("be", "fr-BE"), "lu": ("lu", "fr-LU"),
+    "pl": ("pl", "pl-PL"), "cz": ("cz", "cs-CZ"), "sk": ("sk", "sk-SK"), "lt": ("lt", "lt-LT"),
+    "pt": ("pt", "pt-PT"), "hu": ("hu", "hu-HU"), "ro": ("ro", "ro-RO"), "se": ("se", "sv-SE"),
+    "dk": ("dk", "da-DK"), "fi": ("fi", "fi-FI"), "gr": ("gr", "el-GR"), "hr": ("hr", "hr-HR"),
+    "ie": ("ie", "en-IE"), "uk": ("co.uk", "en-GB"), "us": ("com", "en-US"),
 }
+SITES = {code: {"web": f"https://www.vinted.{tld}", "api": f"https://api.edge.vinted.{tld}",
+                "locale": "en-" + page_locale.split("-")[1], "page_locale": page_locale}
+         for code, (tld, page_locale) in _DOMAINS.items()}
 
 USER_AGENT = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
               "(KHTML, like Gecko) Chrome/131.0 Safari/537.36")
@@ -90,7 +103,8 @@ def _is_bot_block(response: httpx.Response) -> bool:
     return response.status_code == 403 and "json" not in response.headers.get("content-type", "")
 
 
-async def get_json(path: str, params: Optional[dict] = None, *, country: str = "at") -> dict:
+async def get_json(path: str, params: Optional[dict] = None, *, country: str = "at",
+                   locale: Optional[str] = None) -> dict:
     """GET an endpoint of the app API with the anonymous token, retrying
     transient failures and renewing the token once if it was turned away."""
     site = SITES[country]
@@ -99,7 +113,7 @@ async def get_json(path: str, params: Optional[dict] = None, *, country: str = "
     attempt = 0
     while True:
         headers = {"authorization": f"Bearer {await token(country, renew=renewed and attempt == 0)}",
-                   "accept": "application/json", "locale": site["locale"]}
+                   "accept": "application/json", "locale": locale or site["locale"]}
         try:
             response = await client.get(url, params=params, headers=headers)
         except httpx.TransportError as exc:
@@ -206,3 +220,27 @@ async def category_tree(country: str) -> list[dict]:
     tree = data.get("catalogs") or []
     _tree[country] = (time.monotonic(), tree)
     return tree
+
+
+# Conditions read as words: English in the API, the site's language on its pages.
+# The status facet names them per id in either.
+_conditions: dict[tuple, tuple[float, dict]] = {}
+
+
+async def condition_titles(country: str, *, page: bool = False) -> dict:
+    """Condition title -> condition key, for the API's labels or the site's pages."""
+    cached = _conditions.get((country, page))
+    if cached and time.monotonic() - cached[0] < TREE_SECONDS:
+        return cached[1]
+    keys = {str(v): k for k, v in catalog.condition_id.items()}
+    locale = SITES[country]["page_locale"] if page else None
+    try:
+        data = await get_json("/svc-filters/filters/facets", {"filter_code": "status"},
+                              country=country, locale=locale)
+    except ToolError:
+        return catalog.CONDITION_TITLES
+    titles = {o.get("title"): keys[str(o.get("id"))] for o in data.get("options") or []
+              if str(o.get("id")) in keys and o.get("title")}
+    titles = titles or catalog.CONDITION_TITLES
+    _conditions[(country, page)] = (time.monotonic(), titles)
+    return titles

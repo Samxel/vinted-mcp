@@ -189,4 +189,4 @@ async def test_brand_that_repeats_the_title_is_dropped(vinted, call):
 
 async def test_category_search_without_hits_hints_at_german(vinted, call):
     result = await call("list_categories", query="winterjacket")
-    assert result["count"] == 0 and "German" in result["hint"]
+    assert result["count"] == 0 and "English" in result["hint"]

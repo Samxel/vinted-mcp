@@ -57,7 +57,7 @@ async def test_token_is_sent_with_locale(transport):
         return httpx.Response(200, json={"items": []})
     transport["routes"]["/svc-catalogue/items"] = items
     await api.get_json("/svc-catalogue/items", {"search_text": "x"})
-    assert seen["authorization"].startswith("Bearer h.") and seen["locale"] == "de-AT"
+    assert seen["authorization"].startswith("Bearer h.") and seen["locale"] == "en-AT"
     await api.get_json("/svc-catalogue/items")
     assert transport["tokens"] == 1  # reused, not fetched per request
 

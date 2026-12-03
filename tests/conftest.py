@@ -44,7 +44,7 @@ class FakeVinted:
             raise response
         return response(arg) if callable(response) else response
 
-    async def get_json(self, path, params=None, *, country="at"):
+    async def get_json(self, path, params=None, *, country="at", locale=None):
         self.calls.append((path, dict(params or {}), country))
         if path not in self.responses:
             raise vinted_api.NotFound(f"Vinted knows no '{path}'.", 404)
@@ -66,6 +66,7 @@ def vinted(monkeypatch):
     monkeypatch.setattr(vinted_api, "get_json", fake.get_json)
     monkeypatch.setattr(vinted_api, "get_page", fake.get_page)
     vinted_api._tree.clear()
+    vinted_api._conditions.clear()
     return fake
 
 

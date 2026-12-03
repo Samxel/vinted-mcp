@@ -1,5 +1,6 @@
 """Vinted's fixed filter ids and the category tree helpers."""
 
+import re
 from typing import Iterator, Literal, Optional, Union
 
 from mcp.server.mcpserver.exceptions import ToolError
@@ -25,8 +26,11 @@ pattern_id = {"animal_print": 28, "tie_dye": 119, "camouflage": 29, "plain": 21,
               "floral": 5, "houndstooth": 24, "check": 23, "graphic": 26, "paisley": 9, "dots": 6,
               "stripes": 22, "zigzag": 10}
 
-# How the condition reads in a hit's second line (locale de-AT / de-DE)
-CONDITION_TITLES = {"Neu, mit Etikett": "new_with_tags", "Neu, ohne Etikett": "new",
+# How a condition reads when Vinted's own list of them can't be fetched: the API
+# answers in English, the German sites' pages in German
+CONDITION_TITLES = {"New with tags": "new_with_tags", "New without tags": "new", "Very good": "very_good",
+                    "Good": "good", "Satisfactory": "satisfactory",
+                    "Neu, mit Etikett": "new_with_tags", "Neu, ohne Etikett": "new",
                     "Sehr gut": "very_good", "Gut": "good", "Zufriedenstellend": "satisfactory"}
 
 SortBy = Literal["relevance", "newest", "price_asc", "price_desc"]
@@ -52,7 +56,8 @@ def _in_order(parts: list[str], path: tuple, *, exact: bool) -> bool:
     if not parts or not (last == parts[-1] if exact else parts[-1] in last):
         return False
     rest = iter(folded[:-1])
-    return all(any(part in t for t in rest) for part in parts[:-1])
+    # ancestors match from a word start, so "men" doesn't land in "women"
+    return all(any(re.search(r"\b" + re.escape(part), t) for t in rest) for part in parts[:-1])
 
 
 def resolve(tree: list[dict], category: Union[int, str]) -> int:
@@ -66,11 +71,11 @@ def resolve(tree: list[dict], category: Union[int, str]) -> int:
     parts = [p.strip() for p in matching.fold(category).split(">") if p.strip()]
     nodes = list(walk(tree))
     # the last part names the category itself, any before it are ancestors in
-    # order, so "Herren > Jeans" finds "Herren > Kleidung > Jeans"
+    # order, so "Men > Jeans" finds "Men > Clothing > Jeans"
     exact = [(n, p) for n, p in nodes if _in_order(parts, p, exact=True)]
     hits = exact or [(n, p) for n, p in nodes if _in_order(parts, p, exact=False)]
     if not hits and len(parts) == 1 and " " in parts[0]:
-        # "Herren Jeans" without the separator: read the words as the path
+        # "Men Jeans" without the separator: read the words as the path
         words = parts[0].split()
         hits = ([(n, p) for n, p in nodes if _in_order(words, p, exact=True)]
                 or [(n, p) for n, p in nodes if _in_order(words, p, exact=False)])

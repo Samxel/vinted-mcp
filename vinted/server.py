@@ -24,7 +24,7 @@ MCP_PATH = "/mcp"
 # instead of in each tool's description, which the model reads on every turn.
 INSTRUCTIONS = """\
 Vinted, the second-hand marketplace for clothes, shoes, kids' things, home \
-goods, electronics, books and more. Prices are in EUR.
+goods, electronics, books and more, on one site per country.
 
 Which tool to use:
 - something to buy: search_vinted. Scope it with a category from \
@@ -34,14 +34,23 @@ list_filter_values.
 sold or reserved), get_item_images (the photos themselves) or get_seller (who \
 sells it).
 
-Shared parameters: site is "at" (vinted.at, default) or "de" (vinted.de). \
+Shared parameters: site is the Vinted country site. Pick the one where the \
+user lives, as far as you can tell (their language, a city, a currency they \
+name), so prices and shipping fit, and ask if it is unclear: "at" (default), \
+"de", "fr", "it", "es", "nl", "be", "lu", "pl", "cz", "sk", "lt", "pt", "hu", \
+"ro", "se", "dk", "fi", "gr", "hr", "ie", "uk" or "us". Category, brand, size \
+and condition ids are the same on every site. Names and labels come in \
+English; titles, descriptions and an item's attributes are in the seller's or \
+the site's language. Prices are in the site's currency: EUR unless a result \
+names its currency.
+
 rows is at most 50; page on with the next_offset a result returns, has_more \
 says whether anything is left. Vinted ends every search at its 960th hit.
 
 price is what the seller asks. total_price adds Vinted's buyer protection fee, \
 which the buyer pays; shipping comes on top.
 
-Hits come from sellers all over the EU, and the keyword also matches \
+Hits come from sellers in many countries, and the keyword also matches \
 descriptions: use title_only and exclude ("suche", "recherche") to drop \
 accessories and wanted ads. get_seller tells where a seller is.
 
@@ -279,6 +288,7 @@ async def search_vinted(
     page = offset // per_page + 1
     skip = offset - (page - 1) * per_page
     site_url = _site(site)
+    conditions = await api.condition_titles(site)
 
     results, cursor, total = [], offset, None
     while True:
@@ -289,7 +299,7 @@ async def search_vinted(
         for item in items:
             cursor += 1
             if keep(item):
-                results.append(summaries.hit(item, site_url))
+                results.append(summaries.hit(item, site_url, conditions))
                 if len(results) >= rows:
                     break
         if len(results) >= rows or not items or not post_filtered:
@@ -321,9 +331,10 @@ MAX_DETAILS = 10
 
 
 async def _detail(item_id: int, site: Country) -> dict:
-    html, pricing = await asyncio.gather(api.get_page(f"/items/{item_id}", country=site),
-                                         _pricing(item_id, site))
-    detail = summaries.item_detail(html, item_id, _site(site), pricing)
+    html, pricing, conditions = await asyncio.gather(
+        api.get_page(f"/items/{item_id}", country=site), _pricing(item_id, site),
+        api.condition_titles(site, page=True))
+    detail = summaries.item_detail(html, item_id, _site(site), pricing, conditions)
     # the page names the category without separators; the tree has the real path
     try:
         found = catalog.find(await api.category_tree(site), detail.get("category_id"))
@@ -478,8 +489,8 @@ async def list_categories(query: Optional[str] = None, parent_id: Optional[int] 
                for n, p in found[:limit]]
     out = {"count": len(found), "returned": len(results), "categories": results}
     if query and not found:
-        out["hint"] = ("The tree is in German and fairly coarse: try a German or broader word "
-                       "(\"Jacken\", \"Konsolen\") and narrow the search with keyword instead.")
+        out["hint"] = ("Category names are English and fairly coarse: try an English or broader word "
+                       "(\"Jackets\", \"Consoles\") and narrow the search with keyword instead.")
     return out
 
 

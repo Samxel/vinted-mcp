@@ -28,7 +28,7 @@ async def fresh_client(monkeypatch):
 
 
 async def test_search_detail_and_seller(call):
-    result = await call("search_vinted", keyword="levis 501", category="Herren > Jeans", rows=3,
+    result = await call("search_vinted", keyword="levis 501", category="Men > Jeans", rows=3,
                         condition="very_good")
     assert result["rows_found"] > 0 and len(result["results"]) == 3
     hit = result["results"][0]

@@ -7,6 +7,12 @@ from . import pages
 from .catalog import CONDITION_TITLES
 
 
+def currency(value) -> Optional[str]:
+    """The currency code, left out for EUR, which most sites use."""
+    code = value.get("currency_code") if isinstance(value, dict) else value
+    return code if code and code != "EUR" else None
+
+
 def to_float(value) -> Optional[float]:
     if isinstance(value, dict):
         value = value.get("amount")
@@ -25,19 +31,19 @@ def item_url(site: str, item_id) -> str:
     return f"{site}/items/{item_id}"
 
 
-def _size_condition(line: Optional[str]) -> tuple[Optional[str], Optional[str]]:
+def _size_condition(line: Optional[str], conditions: dict) -> tuple[Optional[str], Optional[str]]:
     """Split a hit's second line ("W33 | DE 48 · Sehr gut", "M · Gut",
     "Neu, mit Etikett") into size and condition."""
     parts = [p.strip() for p in str(line or "").split("·") if p.strip()]
-    condition = CONDITION_TITLES.get(parts[-1]) if parts else None
+    condition = conditions.get(parts[-1]) if parts else None
     if condition:
         parts = parts[:-1]
     return (" · ".join(parts) or None), condition
 
 
-def hit(item: dict, site: str) -> dict:
+def hit(item: dict, site: str, conditions: dict = CONDITION_TITLES) -> dict:
     box = item.get("item_box") or {}
-    size, condition = _size_condition(box.get("second_line"))
+    size, condition = _size_condition(box.get("second_line"), conditions)
     user = item.get("user") or {}
     price = to_float(item.get("price"))
     total = to_float(item.get("total_item_price"))
@@ -45,6 +51,7 @@ def hit(item: dict, site: str) -> dict:
         "id": item.get("id"),
         "title": item.get("title"),
         "price": price,
+        "currency": currency(item.get("price")),
         # the buyer protection fee on top; shipping comes on top of that
         "total_price": total if total != price else None,
         # some sellers' first line repeats the title instead of a brand
@@ -71,7 +78,8 @@ def _attributes(flight: str) -> dict:
     return out
 
 
-def item_detail(html: str, item_id: int, site: str, pricing: Optional[dict]) -> dict:
+def item_detail(html: str, item_id: int, site: str, pricing: Optional[dict],
+                conditions: dict = CONDITION_TITLES) -> dict:
     """An item page cut down: the ld+json product for the basics, the flight
     payload for the attributes, the full description, sold/reserved and the seller."""
     product = pages.ld_json(html)
@@ -92,7 +100,7 @@ def item_detail(html: str, item_id: int, site: str, pricing: Optional[dict]) -> 
         status = "hidden"
 
     condition = attrs.pop("status", None)
-    condition = CONDITION_TITLES.get(condition, condition)
+    condition = conditions.get(condition, condition)
     # a relative age ("3 Min.", "2 Wochen") is all the page gives
     listed = attrs.pop("upload_date", None)
     pricing = pricing or {}
@@ -104,6 +112,7 @@ def item_detail(html: str, item_id: int, site: str, pricing: Optional[dict]) -> 
         "title": core.get("title") or product.get("name"),
         "description": (description or "").replace("​", "").strip() or None,
         "price": to_float(core.get("price")) or to_float(offers.get("price")),
+        "currency": currency(core.get("price")) or currency(offers.get("priceCurrency")),
         "buyer_fee": to_float((services.get("buyer_protection") or {}).get("final_price")),
         "shipping_from": to_float(shipping.get("final_price")),
         "total_price": to_float(pricing.get("total_amount")),
