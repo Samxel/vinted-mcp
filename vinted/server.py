@@ -425,10 +425,10 @@ _CONTENT_TYPE_FORMAT = {
 
 
 @_content_tool
-async def get_item_images(item_id: int, max_images: int = 4,
+async def get_item_images(item_id: int, max_images: int = 4, offset: int = 0,
                           detail: Literal["low", "high"] = "low", site: Country = "at") -> list:
     """The item's photos as images you can look at, up to ``max_images`` (at
-    most 10). Use them whenever the answer depends on what the item looks
+    most 10) from ``offset`` on. Use them whenever the answer depends on what the item looks
     like: condition, damage, completeness, or details only a picture shows,
     such as a label or a screen.
 
@@ -443,8 +443,12 @@ async def get_item_images(item_id: int, max_images: int = 4,
     """
     max_images = max(1, min(int(max_images), 10))
     html = await api.get_page(f"/items/{item_id}", country=site)
-    urls = summaries.item_photos(html, detail)[:max_images]
+    all_urls = summaries.item_photos(html, detail)
+    offset = max(0, int(offset))
+    urls = all_urls[offset:offset + max_images]
     if not urls:
+        if all_urls:
+            return [f"Item {item_id} has only {len(all_urls)} photo(s)."]
         return [f"No images found for item {item_id}."]
 
     async def fetch(u: str):
@@ -458,7 +462,13 @@ async def get_item_images(item_id: int, max_images: int = 4,
 
     pictures = [img for img in await asyncio.gather(*(fetch(u) for u in urls)) if img is not None]
     title = pages.ld_json(html).get("name") or f"item {item_id}"
-    return [f'{len(pictures)} image(s) for "{title}" (item {item_id}):', *pictures]
+    end = offset + len(urls)
+    head = f'Photos {offset + 1}-{end} of {len(all_urls)} for "{title}" (item {item_id})'
+    if len(pictures) < len(urls):
+        head += f", {len(urls) - len(pictures)} failed to load"
+    if end < len(all_urls):
+        head += f", more at offset={end}"
+    return [head + ":", *pictures]
 
 
 @_tool

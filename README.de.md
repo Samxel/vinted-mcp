@@ -164,7 +164,7 @@ zu 10 Artikel auf einmal, zum Vergleichen.
 
 **`get_item_images`**
 
-Die Fotos als echte Bilder. `low` (310×430) für einen ersten Blick; `high`
+Die Fotos als echte Bilder, 10 pro Aufruf, `offset` blättert weiter. `low` (310×430) für einen ersten Blick; `high`
 (600×800, die größte Stufe, die Vinted speichert) zeigt Risse, Kratzer und
 Flecken und liest Etiketten und Kleingedrucktes.
 

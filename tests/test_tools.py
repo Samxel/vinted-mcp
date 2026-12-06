@@ -231,3 +231,22 @@ async def test_scan_limit_explains_itself(vinted, call):
     vinted.on(SEARCH, lambda p: samples.page([samples.item(i, "Hülle") for i in range(96)]))
     result = await call("search_vinted", keyword="iphone", title_only=True, rows=5)
     assert result["results"] == [] and result["scanned"] == 480 and "price_from" in result["hint"]
+
+
+async def test_images_page_with_offset(vinted, monkeypatch):
+    from mcp import Client
+    from vinted import server as main
+    vinted.page("/items/7", samples.ITEM_HTML)
+    monkeypatch.setattr(main.summaries, "item_photos", lambda html, detail: [f"https://x/{i}.webp" for i in range(12)])
+
+    async def get_bytes(url):
+        return b"RIFFwebp", "image/webp"
+    monkeypatch.setattr(main.api, "get_bytes", get_bytes)
+    async with Client(main.mcp) as client:
+        first = await client.call_tool("get_item_images", {"item_id": 7, "max_images": 10})
+        rest = await client.call_tool("get_item_images", {"item_id": 7, "max_images": 10, "offset": 10})
+        past = await client.call_tool("get_item_images", {"item_id": 7, "offset": 12})
+    assert "Photos 1-10 of 12" in first.content[0].text and "offset=10" in first.content[0].text
+    assert [b.type for b in rest.content] == ["text", "image", "image"]
+    assert "Photos 11-12 of 12" in rest.content[0].text and "offset=" not in rest.content[0].text
+    assert "only 12 photo(s)" in past.content[0].text
