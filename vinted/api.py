@@ -8,7 +8,8 @@ import logging
 import time
 from typing import Literal, Optional
 
-import httpx
+from curl_cffi.requests import AsyncSession, Response
+from curl_cffi.requests.exceptions import RequestException
 from mcp.server.mcpserver.exceptions import ToolError
 
 from . import catalog
@@ -33,16 +34,20 @@ SITES = {code: {"web": f"https://www.vinted.{tld}", "api": f"https://api.edge.vi
                 "locale": "en-" + page_locale.split("-")[1], "page_locale": page_locale}
          for code, (tld, page_locale) in _DOMAINS.items()}
 
-USER_AGENT = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
-              "(KHTML, like Gecko) Chrome/131.0 Safari/537.36")
-
 MAX_RETRIES = 2
 RETRYABLE_STATUS = {429, 500, 502, 503, 504}
 # fetch a new token this long before the old one expires
 TOKEN_MARGIN = 300
 
-client = httpx.AsyncClient(http2=True, follow_redirects=True, timeout=30,
-                           headers={"user-agent": USER_AGENT, "accept-language": "de-AT,de;q=0.9"})
+BLOCKED = "Vinted's bot protection blocked this connection (403). Wait a while before trying again."
+
+
+def new_client() -> AsyncSession:
+    # "chrome" is curl_cffi's newest Chrome profile and brings its own user agent
+    return AsyncSession(impersonate="chrome", timeout=30, headers={"accept-language": "de-AT,de;q=0.9"})
+
+
+client = new_client()
 
 logger = logging.getLogger(__name__)
 
@@ -82,24 +87,20 @@ async def token(country: str, *, renew: bool = False) -> str:
         site = SITES[country]
         try:
             response = await client.get(site["web"] + "/", headers={"accept": "text/html"})
-        except httpx.TransportError as exc:
+        except RequestException as exc:
             raise UpstreamError(f"Could not reach Vinted ({type(exc).__name__}).") from exc
         value = response.cookies.get("access_token_web") or client.cookies.get(
             "access_token_web", domain="." + site["web"].split("://www.")[1])
         if not value:
+            if _is_bot_block(response):
+                raise UpstreamError(BLOCKED, 403)
             raise UpstreamError(f"Vinted handed out no session token (HTTP {response.status_code}); "
-                                f"{_blocked_hint(response)}", response.status_code)
+                                f"try again later.", response.status_code)
         _tokens[country] = (value, _expiry(value))
         return value
 
 
-def _blocked_hint(response: httpx.Response) -> str:
-    if response.status_code == 403 and "json" not in response.headers.get("content-type", ""):
-        return "Vinted's bot protection blocked this connection. Wait a while before trying again."
-    return "try again later."
-
-
-def _is_bot_block(response: httpx.Response) -> bool:
+def _is_bot_block(response: Response) -> bool:
     return response.status_code == 403 and "json" not in response.headers.get("content-type", "")
 
 
@@ -116,13 +117,12 @@ async def get_json(path: str, params: Optional[dict] = None, *, country: str = "
                    "accept": "application/json", "locale": locale or site["locale"]}
         try:
             response = await client.get(url, params=params, headers=headers)
-        except httpx.TransportError as exc:
+        except RequestException as exc:
             if attempt >= MAX_RETRIES:
                 raise UpstreamError(f"Could not reach Vinted ({type(exc).__name__}).") from exc
         else:
             if _is_bot_block(response):
-                raise UpstreamError("Vinted's bot protection blocked the request (403). "
-                                    "Wait a while before trying again.", 403)
+                raise UpstreamError(BLOCKED, 403)
             if response.status_code in (401, 403) and not renewed:
                 renewed, attempt = True, 0
                 continue
@@ -144,7 +144,7 @@ async def get_json(path: str, params: Optional[dict] = None, *, country: str = "
         await asyncio.sleep(delay)
 
 
-def _reason(response: httpx.Response) -> str:
+def _reason(response: Response) -> str:
     try:
         body = response.json() or {}
     except ValueError:
@@ -160,15 +160,14 @@ async def get_page(path: str, *, country: str = "at") -> str:
     for attempt in range(MAX_RETRIES + 1):
         try:
             response = await client.get(url, headers={"accept": "text/html"})
-        except httpx.TransportError as exc:
+        except RequestException as exc:
             if attempt == MAX_RETRIES:
                 raise UpstreamError(f"Could not reach Vinted ({type(exc).__name__}).") from exc
         else:
             if response.status_code == 404:
                 raise NotFound(f"Vinted has no page {path}.", 404)
             if _is_bot_block(response):
-                raise UpstreamError("Vinted's bot protection blocked the request (403). "
-                                    "Wait a while before trying again.", 403)
+                raise UpstreamError(BLOCKED, 403)
             if response.status_code not in RETRYABLE_STATUS or attempt == MAX_RETRIES:
                 if response.status_code >= 400:
                     raise UpstreamError(f"Vinted could not serve {path} (HTTP {response.status_code}).",

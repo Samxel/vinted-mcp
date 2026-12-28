@@ -12,7 +12,7 @@ license = "MIT"
 license-files = ["LICENSE"]
 authors = [{ name = "Samxel" }]
 keywords = ["mcp", "vinted", "second-hand", "claude"]
-dependencies = ["mcp>=2.3.0,<3", "httpx[http2]>=0.28.1"]
+dependencies = ["mcp>=2.3.0,<3", "curl_cffi>=0.11.4"]
 
 [project.scripts]
 vinted-mcp = "vinted.server:main"

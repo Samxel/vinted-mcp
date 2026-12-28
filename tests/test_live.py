@@ -4,7 +4,6 @@ with VINTED_LIVE=1 (the scheduled CI job sets it)."""
 
 import os
 
-import httpx
 import pytest
 
 import vinted.api
@@ -19,12 +18,11 @@ pytestmark = [
 async def fresh_client(monkeypatch):
     """vinted.api.client binds to the first event loop it runs on, and every test
     gets its own loop."""
-    client = httpx.AsyncClient(http2=True, follow_redirects=True, timeout=30,
-                               headers={"user-agent": vinted.api.USER_AGENT})
+    client = vinted.api.new_client()
     monkeypatch.setattr(vinted.api, "client", client)
     monkeypatch.setattr(vinted.api, "_tokens", {})
     yield
-    await client.aclose()
+    await client.close()
 
 
 async def test_search_detail_and_seller(call):
